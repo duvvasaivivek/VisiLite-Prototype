@@ -26,20 +26,29 @@ function App() {
 
   // Poll task status
   useEffect(() => {
-    if (!task || task.status === 'completed' || task.status === 'failed' || task.status === 'cancelled') {
+    if (!task || ['completed', 'failed', 'cancelled', 'blocked'].includes(task.status)) {
       return;
     }
 
-    const interval = setInterval(async () => {
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    const taskId = task.id;
+    const poll = async () => {
       try {
-        const res = await api.getTask(task.id);
-        setTask(res);
+        const res = await api.getTask(taskId);
+        if (active) setTask(current => current?.id === taskId ? res : current);
       } catch (err) {
-        console.error("Failed to poll task", err);
+        if (active) console.error("Failed to poll task", err);
+      } finally {
+        if (active) timer = setTimeout(poll, POLLING_INTERVALS.TASK);
       }
-    }, POLLING_INTERVALS.TASK);
+    };
+    timer = setTimeout(poll, POLLING_INTERVALS.TASK);
 
-    return () => clearInterval(interval);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
   }, [task?.id, task?.status]);
 
   const handleTaskStarted = (newTask: TaskStatus) => {
