@@ -57,8 +57,13 @@ function App() {
 
   const handleActionResolved = async () => {
     if (task) {
-      const res = await api.getTask(task.id);
-      setTask(res);
+      const taskId = task.id;
+      try {
+        const res = await api.getTask(taskId);
+        setTask(current => current?.id === taskId ? res : current);
+      } catch (err) {
+        console.error("Failed to refresh task after decision", err);
+      }
     }
   };
 

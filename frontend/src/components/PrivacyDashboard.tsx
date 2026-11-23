@@ -6,16 +6,23 @@ export function PrivacyDashboard() {
   const [stats, setStats] = useState<PrivacyStats | null>(null);
 
   useEffect(() => {
-    // Poll stats every 2 seconds
-    const interval = setInterval(async () => {
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    const poll = async () => {
       try {
         const res = await api.getPrivacyStats();
-        setStats(res);
+        if (active) setStats(res);
       } catch (err) {
-        console.error("Failed to fetch stats", err);
+        if (active) console.error("Failed to fetch stats", err);
+      } finally {
+        if (active) timer = setTimeout(poll, POLLING_INTERVALS.PRIVACY_STATS);
       }
-    }, POLLING_INTERVALS.PRIVACY_STATS);
-    return () => clearInterval(interval);
+    };
+    poll();
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
   }, []);
 
   if (!stats) return null;
