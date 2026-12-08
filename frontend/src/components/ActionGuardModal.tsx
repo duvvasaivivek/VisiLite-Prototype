@@ -1,30 +1,29 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ShieldAlert, CheckCircle, XCircle } from 'lucide-react';
 import { api, TaskStatus } from '../api';
 
 interface ActionGuardModalProps {
   task: TaskStatus | null;
-  onResolved: () => void;
+  onResolved: () => Promise<void>;
 }
 
 export function ActionGuardModal({ task, onResolved }: ActionGuardModalProps) {
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   if (!task || task.status !== 'awaiting_confirmation') return null;
 
-  const handleApprove = async () => {
+  const resolve = async (allow: boolean) => {
+    if (submitting) return;
+    setSubmitting(true);
+    setError(null);
     try {
-      await api.approveAction(task.id, true);
-      onResolved();
+      await api.approveAction(task.id, allow);
+      await onResolved();
     } catch (e) {
       console.error(e);
-    }
-  };
-
-  const handleBlock = async () => {
-    try {
-      await api.approveAction(task.id, false);
-      onResolved();
-    } catch (e) {
-      console.error(e);
+      setError('Could not submit the decision. Please try again.');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -46,12 +45,13 @@ export function ActionGuardModal({ task, onResolved }: ActionGuardModalProps) {
           <strong>Reason:</strong> {task.pending_confirmation?.reason}
         </div>
 
+        {error && <p role="alert" style={{ color: 'var(--danger-color)' }}>{error}</p>}
         <div className="modal-actions">
-          <button className="btn btn-outline" onClick={handleBlock} style={{ borderColor: 'var(--danger-color)', color: 'var(--danger-color)' }}>
+          <button className="btn btn-outline" onClick={() => resolve(false)} disabled={submitting} style={{ borderColor: 'var(--danger-color)', color: 'var(--danger-color)' }}>
             <XCircle size={18} />
             Block
           </button>
-          <button className="btn btn-success" onClick={handleApprove}>
+          <button className="btn btn-success" onClick={() => resolve(true)} disabled={submitting}>
             <CheckCircle size={18} />
             Approve
           </button>

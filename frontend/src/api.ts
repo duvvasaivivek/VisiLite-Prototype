@@ -1,5 +1,13 @@
 const BASE_URL = "http://127.0.0.1:8000/api";
 
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${BASE_URL}${path}`, init);
+  if (!response.ok) {
+    throw new Error(`API request failed (${response.status}): ${await response.text()}`);
+  }
+  return response.json() as Promise<T>;
+}
+
 export const POLLING_INTERVALS = {
   TASK: 1500,
   PRIVACY_STATS: 2000,
@@ -46,33 +54,28 @@ export interface HealthResponse {
 
 export const api = {
   createTask: async (task: TaskCreate): Promise<TaskStatus> => {
-    const res = await fetch(`${BASE_URL}/tasks`, {
+    return request<TaskStatus>("/tasks", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(task),
     });
-    return res.json();
   },
 
   getTask: async (taskId: string): Promise<TaskStatus> => {
-    const res = await fetch(`${BASE_URL}/tasks/${taskId}`);
-    return res.json();
+    return request<TaskStatus>(`/tasks/${encodeURIComponent(taskId)}`);
   },
 
   approveAction: async (taskId: string, allow: boolean): Promise<{status: string}> => {
-    const res = await fetch(`${BASE_URL}/tasks/${taskId}/approve?allow=${allow}`, {
+    return request<{status: string}>(`/tasks/${encodeURIComponent(taskId)}/approve?allow=${allow}`, {
       method: "POST",
     });
-    return res.json();
   },
 
   getPrivacyStats: async (): Promise<PrivacyStats> => {
-    const res = await fetch(`${BASE_URL}/privacy/statistics`);
-    return res.json();
+    return request<PrivacyStats>("/privacy/statistics");
   },
 
   getHealth: async (): Promise<HealthResponse> => {
-    const res = await fetch(`${BASE_URL}/system/health`);
-    return res.json();
+    return request<HealthResponse>("/system/health");
   }
 };
